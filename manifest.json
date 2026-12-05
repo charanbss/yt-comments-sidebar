@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YouTube Comments Sidebar",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Replaces the YouTube video suggestions sidebar with an independently scrollable comments section.",
   "permissions": [
     "storage"
