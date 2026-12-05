@@ -5,6 +5,7 @@
   const ROOT_CLASS = 'yt-cs-enabled';
   const PLACEHOLDER_ID = 'yt-cs-comments-placeholder';
   const BAR_ID = 'yt-cs-control-bar';
+  const TOGGLE_ID = 'yt-cs-sidebar-toggle';
 
   let isEnabled = true;
   let syncScheduled = false;
@@ -23,7 +24,7 @@
     return document.querySelector('ytd-watch-flexy:not([hidden])') || document.querySelector('ytd-watch-flexy');
   }
 
-  function ensureControlBar(secondaryInner, commentsEl) {
+  function ensureControlBar(secondaryInner) {
     let bar = document.getElementById(BAR_ID);
     if (!bar) {
       bar = document.createElement('div');
@@ -32,23 +33,37 @@
 
       const title = document.createElement('span');
       title.className = 'yt-cs-bar-title';
-      title.textContent = 'Comments Sidebar';
+      title.textContent = 'Comments in sidebar';
 
-      const toggleBtn = document.createElement('button');
-      toggleBtn.type = 'button';
-      toggleBtn.className = 'yt-cs-bar-btn';
-      toggleBtn.textContent = 'Show suggestions';
-      toggleBtn.title = 'Disable Comments Sidebar and restore video suggestions';
-      toggleBtn.addEventListener('click', () => {
-        setEnabledState(false);
+      const switchLabel = document.createElement('label');
+      switchLabel.className = 'yt-cs-switch';
+      switchLabel.title = 'Toggle comments in sidebar';
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.id = TOGGLE_ID;
+      checkbox.setAttribute('aria-label', 'Toggle comments in sidebar');
+      checkbox.addEventListener('change', () => {
+        setEnabledState(checkbox.checked);
       });
 
+      const slider = document.createElement('span');
+      slider.className = 'yt-cs-slider';
+
+      switchLabel.appendChild(checkbox);
+      switchLabel.appendChild(slider);
+
       bar.appendChild(title);
-      bar.appendChild(toggleBtn);
+      bar.appendChild(switchLabel);
     }
 
-    if (bar.parentElement !== secondaryInner || bar.nextElementSibling !== commentsEl) {
-      secondaryInner.insertBefore(bar, commentsEl);
+    const checkbox = bar.querySelector(`#${TOGGLE_ID}`);
+    if (checkbox) {
+      checkbox.checked = isEnabled;
+    }
+
+    if (bar.parentElement !== secondaryInner || secondaryInner.firstElementChild !== bar) {
+      secondaryInner.insertBefore(bar, secondaryInner.firstChild);
     }
   }
 
@@ -113,13 +128,9 @@
       // Notify YouTube's layout/visibility observers that comments are now in view
       window.dispatchEvent(new Event('scroll'));
     }
-
-    ensureControlBar(secondaryInner, commentsEl);
   }
 
   function restoreComments() {
-    removeControlBar();
-
     const placeholder = document.getElementById(PLACEHOLDER_ID);
     const commentsEl = document.querySelector('ytd-watch-flexy ytd-comments#comments');
 
@@ -135,9 +146,20 @@
     syncScheduled = false;
     document.documentElement.classList.toggle(ROOT_CLASS, isEnabled);
 
-    if (isEnabled && isWatchPage()) {
-      moveCommentsToSidebar();
+    if (isWatchPage()) {
+      const flexy = getWatchFlexy();
+      const secondaryInner = flexy?.querySelector('#secondary #secondary-inner');
+      if (secondaryInner) {
+        ensureControlBar(secondaryInner);
+      }
+
+      if (isEnabled) {
+        moveCommentsToSidebar();
+      } else {
+        restoreComments();
+      }
     } else {
+      removeControlBar();
       restoreComments();
     }
   }
@@ -186,11 +208,15 @@
 
     // Observe DOM changes until comments and sidebar are mounted/updated
     const observer = new MutationObserver(() => {
-      if (isEnabled && isWatchPage()) {
+      if (isWatchPage()) {
         const flexy = getWatchFlexy();
         const secondaryInner = flexy?.querySelector('#secondary #secondary-inner');
         const commentsEl = flexy?.querySelector('ytd-comments#comments');
-        if (secondaryInner && commentsEl && !secondaryInner.contains(commentsEl)) {
+        const bar = document.getElementById(BAR_ID);
+        if (
+          (secondaryInner && (!bar || bar.parentElement !== secondaryInner)) ||
+          (isEnabled && secondaryInner && commentsEl && !secondaryInner.contains(commentsEl))
+        ) {
           scheduleSync();
         }
       }

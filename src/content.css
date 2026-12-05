@@ -50,49 +50,72 @@ html.yt-cs-enabled ytd-watch-flexy:not([hidden]) #secondary-inner ytd-comments#c
   margin-bottom: 16px;
 }
 
-/* Subtle in-sidebar control bar */
+/* Persistent in-sidebar toggle bar (shown at the top of #secondary-inner on watch pages) */
 .yt-cs-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 10px;
+  gap: 12px;
+  padding: 8px 12px;
   margin-bottom: 12px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--yt-spec-badge-chip-background, rgba(0, 0, 0, 0.05));
   color: var(--yt-spec-text-primary, #0f0f0f);
   font-family: "Roboto", "Arial", sans-serif;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 html[dark] .yt-cs-bar {
-  background: var(--yt-spec-badge-chip-background, rgba(255, 255, 255, 0.1));
+  background: var(--yt-spec-badge-chip-background, rgba(255, 255, 255, 0.08));
   color: var(--yt-spec-text-primary, #f1f1f1);
 }
 
 .yt-cs-bar-title {
   font-weight: 500;
-  letter-spacing: 0.2px;
-  opacity: 0.9;
+  letter-spacing: 0.1px;
 }
 
-.yt-cs-bar-btn {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--yt-spec-call-to-action, #065fd4);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
+.yt-cs-switch {
+  position: relative;
+  display: inline-block;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.yt-cs-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+}
+
+.yt-cs-slider {
+  position: absolute;
   cursor: pointer;
-  padding: 2px 6px;
-  border-radius: 4px;
+  inset: 0;
+  background-color: rgba(128, 128, 128, 0.45);
+  transition: background-color 0.2s ease;
+  border-radius: 9999px;
 }
 
-html[dark] .yt-cs-bar-btn {
-  color: var(--yt-spec-call-to-action, #3ea6ff);
+.yt-cs-slider::before {
+  content: "";
+  position: absolute;
+  height: 14px;
+  width: 14px;
+  left: 3px;
+  bottom: 3px;
+  background-color: #ffffff;
+  transition: transform 0.2s ease;
+  border-radius: 50%;
 }
 
-.yt-cs-bar-btn:hover {
-  background: rgba(128, 128, 128, 0.15);
+.yt-cs-switch input:checked + .yt-cs-slider {
+  background-color: #e62117;
+}
+
+.yt-cs-switch input:checked + .yt-cs-slider::before {
+  transform: translateX(16px);
 }
