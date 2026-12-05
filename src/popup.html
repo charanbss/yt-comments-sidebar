@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>YouTube Comments Sidebar</title>
+  <title>YT Sidebar</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
@@ -11,26 +11,22 @@
     <header class="header">
       <img src="../icons/icon48.png" alt="Extension icon" class="logo" />
       <div class="title-group">
-        <h1 class="title">Comments Sidebar</h1>
+        <h1 class="title">YT Sidebar</h1>
         <p class="subtitle">youtube.com only</p>
       </div>
     </header>
 
     <section class="card">
-      <div class="toggle-row">
-        <div class="toggle-info">
-          <span class="toggle-label">Replace suggestions with comments</span>
-          <span id="status-text" class="status-text">Enabled</span>
-        </div>
-        <label class="switch" aria-label="Toggle YouTube Comments Sidebar">
-          <input type="checkbox" id="toggle-checkbox" checked />
-          <span class="slider"></span>
-        </label>
+      <span class="section-label">Sidebar view</span>
+      <div class="segmented" role="tablist" aria-label="Sidebar view mode">
+        <button type="button" class="seg-btn" data-mode="suggestions" role="tab">Suggestions</button>
+        <button type="button" class="seg-btn" data-mode="comments" role="tab">Comments</button>
+        <button type="button" class="seg-btn" data-mode="ask" role="tab">Ask AI</button>
       </div>
     </section>
 
     <p class="hint">
-      Scroll comments independently in the right sidebar without moving the video player.
+      Switch between Comments, Suggestions, and Ask AI. The switcher stays pinned while scrolling in Comments or Ask AI mode.
     </p>
   </main>
   <script src="popup.js"></script>

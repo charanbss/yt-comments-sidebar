@@ -1,16 +1,29 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'ytCommentsSidebarEnabled';
-  const ROOT_CLASS = 'yt-cs-enabled';
+  const MODE_KEY = 'ytSidebarMode';
+  const LEGACY_ENABLED_KEY = 'ytCommentsSidebarEnabled';
+  const MODES = ['suggestions', 'comments', 'ask'];
+  const MODE_LABELS = {
+    suggestions: 'Suggestions',
+    comments: 'Comments',
+    ask: 'Ask AI',
+  };
+
   const PLACEHOLDER_ID = 'yt-cs-comments-placeholder';
   const BAR_ID = 'yt-cs-control-bar';
-  const TOGGLE_ID = 'yt-cs-sidebar-toggle';
+  const ASK_NOTICE_ID = 'yt-cs-ask-notice';
 
-  let isEnabled = true;
+  let currentMode = 'suggestions';
   let syncScheduled = false;
   let lastScrollDispatch = 0;
+  let askTriggeredForUrl = '';
+  let descriptionExpandedForUrl = '';
   const boundScrollContainers = new WeakSet();
+
+  function normalizeMode(mode) {
+    return MODES.includes(mode) ? mode : 'suggestions';
+  }
 
   function isWatchPage() {
     if (window.location.pathname !== '/watch') {
@@ -30,36 +43,31 @@
       bar = document.createElement('div');
       bar.id = BAR_ID;
       bar.className = 'yt-cs-bar';
+      bar.setAttribute('role', 'tablist');
+      bar.setAttribute('aria-label', 'Sidebar view mode');
 
-      const title = document.createElement('span');
-      title.className = 'yt-cs-bar-title';
-      title.textContent = 'Comments in sidebar';
-
-      const switchLabel = document.createElement('label');
-      switchLabel.className = 'yt-cs-switch';
-      switchLabel.title = 'Toggle comments in sidebar';
-
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.id = TOGGLE_ID;
-      checkbox.setAttribute('aria-label', 'Toggle comments in sidebar');
-      checkbox.addEventListener('change', () => {
-        setEnabledState(checkbox.checked);
-      });
-
-      const slider = document.createElement('span');
-      slider.className = 'yt-cs-slider';
-
-      switchLabel.appendChild(checkbox);
-      switchLabel.appendChild(slider);
-
-      bar.appendChild(title);
-      bar.appendChild(switchLabel);
+      for (const mode of MODES) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'yt-cs-tab';
+        btn.dataset.mode = mode;
+        btn.setAttribute('role', 'tab');
+        btn.textContent = MODE_LABELS[mode];
+        btn.addEventListener('click', () => {
+          if (mode === 'ask') {
+            askTriggeredForUrl = '';
+          }
+          setModeState(mode);
+        });
+        bar.appendChild(btn);
+      }
     }
 
-    const checkbox = bar.querySelector(`#${TOGGLE_ID}`);
-    if (checkbox) {
-      checkbox.checked = isEnabled;
+    const tabs = bar.querySelectorAll('.yt-cs-tab');
+    for (const tab of tabs) {
+      const isActive = tab.dataset.mode === currentMode;
+      tab.classList.toggle('active', isActive);
+      tab.setAttribute('aria-selected', String(isActive));
     }
 
     if (bar.parentElement !== secondaryInner || secondaryInner.firstElementChild !== bar) {
@@ -74,20 +82,24 @@
     }
   }
 
-  function bindScrollHelper(secondaryInner) {
-    if (boundScrollContainers.has(secondaryInner)) {
+  function bindScrollHelper(container) {
+    if (!container || boundScrollContainers.has(container)) {
       return;
     }
-    boundScrollContainers.add(secondaryInner);
+    boundScrollContainers.add(container);
 
-    secondaryInner.addEventListener(
+    container.addEventListener(
       'scroll',
       () => {
-        if (!isEnabled || !isWatchPage()) {
+        if (!isWatchPage()) {
+          return;
+        }
+        const nearBottom = container.scrollTop + container.clientHeight >= container.scrollHeight - 400;
+        if (!nearBottom) {
           return;
         }
         const now = Date.now();
-        if (now - lastScrollDispatch >= 150) {
+        if (now - lastScrollDispatch >= 300) {
           lastScrollDispatch = now;
           window.dispatchEvent(new Event('scroll'));
         }
@@ -96,15 +108,9 @@
     );
   }
 
-  function moveCommentsToSidebar() {
-    const flexy = getWatchFlexy();
-    if (!flexy) {
-      return;
-    }
-
-    const secondaryInner = flexy.querySelector('#secondary #secondary-inner');
+  function moveCommentsToSidebar(flexy, secondaryInner) {
     const commentsEl = flexy.querySelector('ytd-comments#comments');
-    if (!secondaryInner || !commentsEl) {
+    if (!commentsEl) {
       return;
     }
 
@@ -125,7 +131,6 @@
       }
 
       secondaryInner.appendChild(commentsEl);
-      // Notify YouTube's layout/visibility observers that comments are now in view
       window.dispatchEvent(new Event('scroll'));
     }
   }
@@ -142,25 +147,153 @@
     }
   }
 
+  function findAskPanel(flexy) {
+    const panels = flexy.querySelectorAll('#secondary #panels ytd-engagement-panel-section-list-renderer');
+    for (const panel of panels) {
+      const targetId = (panel.getAttribute('target-id') || '').toLowerCase();
+      if (targetId.includes('ask') || targetId.includes('youchat') || targetId.includes('you_chat')) {
+        return panel;
+      }
+      const titleEl = panel.querySelector('#header #title-text, #header yt-formatted-string#title');
+      if (titleEl && titleEl.textContent.trim().toLowerCase() === 'ask') {
+        return panel;
+      }
+    }
+    return null;
+  }
+
+  function findAskButton(flexy) {
+    const buttons = flexy.querySelectorAll('#above-the-fold button, #actions button, ytd-watch-metadata button');
+    for (const btn of buttons) {
+      const label = (btn.getAttribute('aria-label') || '').trim().toLowerCase();
+      const text = (btn.textContent || '').trim().toLowerCase();
+      if (text === 'ask' || label === 'ask' || label.startsWith('ask ')) {
+        return btn;
+      }
+    }
+    return null;
+  }
+
+  function removeAskNotice() {
+    const notice = document.getElementById(ASK_NOTICE_ID);
+    if (notice && notice.parentElement) {
+      notice.remove();
+    }
+  }
+
+  function showAskNotice(secondaryInner) {
+    let notice = document.getElementById(ASK_NOTICE_ID);
+    if (!notice) {
+      notice = document.createElement('div');
+      notice.id = ASK_NOTICE_ID;
+      notice.className = 'yt-cs-ask-notice';
+      notice.textContent = 'Ask AI is not available for this video or account.';
+    }
+    const bar = document.getElementById(BAR_ID);
+    if (notice.parentElement !== secondaryInner) {
+      if (bar && bar.parentElement === secondaryInner) {
+        secondaryInner.insertBefore(notice, bar.nextSibling);
+      } else {
+        secondaryInner.appendChild(notice);
+      }
+    }
+  }
+
+  function closeAskPanel(flexy) {
+    removeAskNotice();
+    const askPanel = findAskPanel(flexy);
+    if (askPanel && askPanel.getAttribute('visibility') === 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED') {
+      const closeBtn = askPanel.querySelector('#dismiss-button button, button[aria-label="Close"]');
+      if (closeBtn) {
+        closeBtn.click();
+      }
+    }
+  }
+
+  function activateAskMode(flexy, secondaryInner) {
+    const askPanel = findAskPanel(flexy);
+    const isExpanded = askPanel?.getAttribute('visibility') === 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED';
+
+    if (isExpanded) {
+      removeAskNotice();
+      return;
+    }
+
+    const currentUrl = window.location.href;
+    if (askTriggeredForUrl !== currentUrl) {
+      const askBtn = findAskButton(flexy);
+      if (askBtn) {
+        askTriggeredForUrl = currentUrl;
+        removeAskNotice();
+        askBtn.click();
+        return;
+      }
+    }
+
+    if (!askPanel) {
+      showAskNotice(secondaryInner);
+    }
+  }
+
+  function ensureDescriptionExpanded(flexy) {
+    const currentUrl = window.location.href;
+    if (descriptionExpandedForUrl === currentUrl) {
+      return;
+    }
+
+    const expander = flexy.querySelector('ytd-watch-metadata #description-inline-expander, #above-the-fold ytd-text-inline-expander#description-inline-expander');
+    if (!expander) {
+      return;
+    }
+
+    if (expander.hasAttribute('is-expanded')) {
+      descriptionExpandedForUrl = currentUrl;
+      return;
+    }
+
+    const expandBtn = expander.querySelector('tp-yt-paper-button#expand, #expand');
+    if (expandBtn && !expandBtn.hasAttribute('hidden')) {
+      descriptionExpandedForUrl = currentUrl;
+      expandBtn.click();
+    }
+  }
+
   function syncState() {
     syncScheduled = false;
-    document.documentElement.classList.toggle(ROOT_CLASS, isEnabled);
+    document.documentElement.dataset.ytCsMode = currentMode;
 
-    if (isWatchPage()) {
-      const flexy = getWatchFlexy();
-      const secondaryInner = flexy?.querySelector('#secondary #secondary-inner');
+    const flexy = getWatchFlexy();
+    if (!isWatchPage() || !flexy) {
+      removeControlBar();
+      removeAskNotice();
+      restoreComments();
+      return;
+    }
+
+    ensureDescriptionExpanded(flexy);
+
+    const secondaryInner = flexy.querySelector('#secondary #secondary-inner');
+    if (secondaryInner) {
+      ensureControlBar(secondaryInner);
+    }
+
+    if (currentMode === 'comments') {
+      closeAskPanel(flexy);
       if (secondaryInner) {
-        ensureControlBar(secondaryInner);
+        moveCommentsToSidebar(flexy, secondaryInner);
       }
-
-      if (isEnabled) {
-        moveCommentsToSidebar();
-      } else {
-        restoreComments();
+    } else if (currentMode === 'ask') {
+      restoreComments();
+      if (secondaryInner) {
+        activateAskMode(flexy, secondaryInner);
       }
     } else {
-      removeControlBar();
+      closeAskPanel(flexy);
       restoreComments();
+      const relatedEl = flexy.querySelector('#secondary #related');
+      if (relatedEl) {
+        bindScrollHelper(relatedEl);
+      }
     }
   }
 
@@ -172,10 +305,10 @@
     requestAnimationFrame(syncState);
   }
 
-  function setEnabledState(nextEnabled) {
-    isEnabled = Boolean(nextEnabled);
+  function setModeState(nextMode) {
+    currentMode = normalizeMode(nextMode);
     try {
-      chrome.storage.sync.set({ [STORAGE_KEY]: isEnabled });
+      chrome.storage.sync.set({ [MODE_KEY]: currentMode });
     } catch {
       // Fallback if extension context is invalidated
     }
@@ -184,39 +317,71 @@
 
   function initStorage() {
     try {
-      chrome.storage.sync.get({ [STORAGE_KEY]: true }, (result) => {
-        isEnabled = Boolean(result[STORAGE_KEY]);
+      chrome.storage.sync.get([MODE_KEY, LEGACY_ENABLED_KEY], (result) => {
+        if (result[MODE_KEY]) {
+          currentMode = normalizeMode(result[MODE_KEY]);
+        } else if (Object.prototype.hasOwnProperty.call(result, LEGACY_ENABLED_KEY)) {
+          currentMode = result[LEGACY_ENABLED_KEY] ? 'comments' : 'suggestions';
+        } else {
+          currentMode = 'suggestions';
+        }
         scheduleSync();
       });
 
       chrome.storage.onChanged.addListener((changes, areaName) => {
-        if (areaName === 'sync' && Object.prototype.hasOwnProperty.call(changes, STORAGE_KEY)) {
-          isEnabled = Boolean(changes[STORAGE_KEY].newValue);
+        if (areaName === 'sync' && Object.prototype.hasOwnProperty.call(changes, MODE_KEY)) {
+          currentMode = normalizeMode(changes[MODE_KEY].newValue);
+          if (currentMode === 'ask') {
+            askTriggeredForUrl = '';
+          }
           scheduleSync();
         }
       });
     } catch {
-      isEnabled = true;
+      currentMode = 'suggestions';
       scheduleSync();
     }
   }
 
   function initObservers() {
-    // YouTube SPA navigation events
-    window.addEventListener('yt-navigate-finish', scheduleSync, { passive: true });
+    const onNavigate = () => {
+      askTriggeredForUrl = '';
+      descriptionExpandedForUrl = '';
+      scheduleSync();
+    };
+
+    window.addEventListener('yt-navigate-finish', onNavigate, { passive: true });
     window.addEventListener('yt-page-data-updated', scheduleSync, { passive: true });
 
-    // Observe DOM changes until comments and sidebar are mounted/updated
     const observer = new MutationObserver(() => {
-      if (isWatchPage()) {
-        const flexy = getWatchFlexy();
-        const secondaryInner = flexy?.querySelector('#secondary #secondary-inner');
+      if (!isWatchPage()) {
+        return;
+      }
+      const flexy = getWatchFlexy();
+      const secondaryInner = flexy?.querySelector('#secondary #secondary-inner');
+      const bar = document.getElementById(BAR_ID);
+
+      if (secondaryInner && (!bar || bar.parentElement !== secondaryInner)) {
+        scheduleSync();
+        return;
+      }
+
+      if (descriptionExpandedForUrl !== window.location.href) {
+        const expander = flexy?.querySelector('ytd-watch-metadata #description-inline-expander, #above-the-fold ytd-text-inline-expander#description-inline-expander');
+        if (expander && !expander.hasAttribute('is-expanded')) {
+          scheduleSync();
+          return;
+        }
+      }
+
+      if (currentMode === 'comments' && secondaryInner) {
         const commentsEl = flexy?.querySelector('ytd-comments#comments');
-        const bar = document.getElementById(BAR_ID);
-        if (
-          (secondaryInner && (!bar || bar.parentElement !== secondaryInner)) ||
-          (isEnabled && secondaryInner && commentsEl && !secondaryInner.contains(commentsEl))
-        ) {
+        if (commentsEl && !secondaryInner.contains(commentsEl)) {
+          scheduleSync();
+        }
+      } else if (currentMode === 'ask' && secondaryInner) {
+        const askPanel = findAskPanel(flexy);
+        if (askPanel?.getAttribute('visibility') === 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED' && document.getElementById(ASK_NOTICE_ID)) {
           scheduleSync();
         }
       }
