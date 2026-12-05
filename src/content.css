@@ -5,35 +5,48 @@ html.yt-cs-enabled ytd-watch-flexy:not([hidden]) #secondary #related {
   display: none !important;
 }
 
-/* Make the right sidebar sticky and independently scrollable in 2-column desktop mode */
+/* Make the right sidebar sticky and keep the toggle bar fixed while comments scroll */
 html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner {
   position: sticky;
   top: calc(var(--ytd-masthead-height, 56px) + 16px);
   max-height: calc(100vh - var(--ytd-masthead-height, 56px) - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner #yt-cs-control-bar {
+  flex-shrink: 0;
+}
+
+/* Independently scrollable comments container */
+html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner ytd-comments#comments {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
   padding-right: 6px;
-  box-sizing: border-box;
   scrollbar-width: thin;
   scrollbar-color: rgba(128, 128, 128, 0.45) transparent;
 }
 
 /* Webkit scrollbar styling for Chrome */
-html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner::-webkit-scrollbar {
+html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner ytd-comments#comments::-webkit-scrollbar {
   width: 6px;
 }
 
-html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner::-webkit-scrollbar-track {
+html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner ytd-comments#comments::-webkit-scrollbar-track {
   background: transparent;
 }
 
-html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner::-webkit-scrollbar-thumb {
+html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner ytd-comments#comments::-webkit-scrollbar-thumb {
   background-color: rgba(128, 128, 128, 0.4);
   border-radius: 9999px;
 }
 
-html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner::-webkit-scrollbar-thumb:hover {
+html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner ytd-comments#comments::-webkit-scrollbar-thumb:hover {
   background-color: rgba(128, 128, 128, 0.65);
 }
 

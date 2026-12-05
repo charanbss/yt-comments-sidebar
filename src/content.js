@@ -108,7 +108,7 @@
       return;
     }
 
-    bindScrollHelper(secondaryInner);
+    bindScrollHelper(commentsEl);
 
     if (!secondaryInner.contains(commentsEl)) {
       const originalParent = commentsEl.parentElement;
