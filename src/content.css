@@ -1,0 +1,98 @@
+/* YouTube Comments Sidebar - Scoped to html.yt-cs-enabled on watch pages */
+
+/* Hide video suggestions sidebar when enabled on watch pages */
+html.yt-cs-enabled ytd-watch-flexy:not([hidden]) #secondary #related {
+  display: none !important;
+}
+
+/* Make the right sidebar sticky and independently scrollable in 2-column desktop mode */
+html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner {
+  position: sticky;
+  top: calc(var(--ytd-masthead-height, 56px) + 16px);
+  max-height: calc(100vh - var(--ytd-masthead-height, 56px) - 32px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding-right: 6px;
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(128, 128, 128, 0.45) transparent;
+}
+
+/* Webkit scrollbar styling for Chrome */
+html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner::-webkit-scrollbar {
+  width: 6px;
+}
+
+html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner::-webkit-scrollbar-thumb {
+  background-color: rgba(128, 128, 128, 0.4);
+  border-radius: 9999px;
+}
+
+html.yt-cs-enabled ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(128, 128, 128, 0.65);
+}
+
+/* Ensure comments fit cleanly inside the sidebar width */
+html.yt-cs-enabled ytd-watch-flexy:not([hidden]) #secondary-inner ytd-comments#comments {
+  width: 100%;
+  max-width: 100%;
+  margin-top: 0;
+  box-sizing: border-box;
+}
+
+html.yt-cs-enabled ytd-watch-flexy:not([hidden]) #secondary-inner ytd-comments#comments ytd-comments-header-renderer {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+/* Subtle in-sidebar control bar */
+.yt-cs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: var(--yt-spec-badge-chip-background, rgba(0, 0, 0, 0.05));
+  color: var(--yt-spec-text-primary, #0f0f0f);
+  font-family: "Roboto", "Arial", sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+html[dark] .yt-cs-bar {
+  background: var(--yt-spec-badge-chip-background, rgba(255, 255, 255, 0.1));
+  color: var(--yt-spec-text-primary, #f1f1f1);
+}
+
+.yt-cs-bar-title {
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  opacity: 0.9;
+}
+
+.yt-cs-bar-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--yt-spec-call-to-action, #065fd4);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+html[dark] .yt-cs-bar-btn {
+  color: var(--yt-spec-call-to-action, #3ea6ff);
+}
+
+.yt-cs-bar-btn:hover {
+  background: rgba(128, 128, 128, 0.15);
+}
